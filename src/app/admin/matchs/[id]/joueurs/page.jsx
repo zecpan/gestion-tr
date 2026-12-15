@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import AdminNavigation from "../../../AdminNavigation.jsx";
 import MatchPlayerStatsManagement from "../../../MatchPlayerStatsManagement.jsx";
+import AdminPageHeader from "../../../AdminPageHeader.jsx";
 import { getAdminSession } from "../../../../../lib/auth.js";
 import { getMatchPlayerRoster } from "../../../../../lib/match-stats.js";
 
@@ -15,11 +16,10 @@ export default async function AdminMatchPlayersPage({ params }) {
   if (!data) notFound();
   const { match } = data;
 
-  return <><AdminNavigation/><main className="container">
-    <div className="inline admin-heading">
-      <div><span className="eyebrow">Administration · {admin.username}</span><h1>Statistiques du match</h1></div>
+  return <><AdminNavigation/><main className="container admin-page">
+    <AdminPageHeader username={admin.username} title="Statistiques du match" description="Gérez les présences, les buts, les passes et les distinctions de la rencontre.">
       <a className="button secondary" href={match.type === "cup" ? `/admin/coupes?saison=${match.seasonId}` : `/admin/matchs?saison=${match.seasonId}&journee=${match.roundNumber}`}>Retour aux matchs</a>
-    </div>
+    </AdminPageHeader>
     <MatchPlayerStatsManagement initialData={data}/>
   </main></>;
 }

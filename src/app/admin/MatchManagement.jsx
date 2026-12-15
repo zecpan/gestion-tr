@@ -95,6 +95,7 @@ export default function MatchManagement({ season, roundNumber, matches, teams })
     <datalist id={suggestionListId}>{teams.map((team) => <option key={team.id} value={team.name}/>)}</datalist>
     {matches.length === 0 ? <p className="muted">Aucun match pour cette journée.</p> :
       <div className="table-wrap match-table-scroll">
+        <p className="muted mobile-scroll-hint">Faites défiler horizontalement pour accéder aux actions et aux champs de chaque match.</p>
         <table className="match-admin-table" aria-label={`Matchs de la journée ${roundNumber}`}>
           <thead><tr><th scope="col">Équipe A</th><th scope="col">Score A</th><th scope="col" aria-label="Séparateur des scores">–</th><th scope="col">Score B</th><th scope="col">Équipe B</th><th scope="col">Date</th><th scope="col">Statut</th><th scope="col">Actions</th></tr></thead>
           <tbody>{matches.map((match) => <MatchRow key={match.id} match={match} suggestionListId={suggestionListId} today={today}/>)}</tbody>

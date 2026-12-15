@@ -6,10 +6,12 @@ import { recordAudit } from "./audit.js";
 
 export function listSeasons() {
   return getDatabase().prepare(
-    `SELECT s.id, s.label, s.division, s.created_at AS createdAt,
+    `SELECT s.id, s.label, s.division,
+       s.promoted_count AS promotedCount, s.relegated_count AS relegatedCount,
+       s.created_at AS createdAt,
        (SELECT COUNT(*) FROM matches m WHERE m.season_id = s.id) AS matchCount
      FROM seasons s ORDER BY s.label DESC`
-  ).all().map((season) => ({ ...season, matchCount: Number(season.matchCount) }));
+  ).all().map((season) => ({ ...season, promotedCount: Number(season.promotedCount), relegatedCount: Number(season.relegatedCount), matchCount: Number(season.matchCount) }));
 }
 
 export function listSeasonRounds(seasonId) {
@@ -23,7 +25,7 @@ export function createSeason(input, actor) {
   const validation = validateSeasonInput(input);
   if (!validation.ok) return validation;
   const db = getDatabase();
-  const { label, division, historicalOnly } = validation.value;
+  const { label, division, historicalOnly, promotedCount, relegatedCount } = validation.value;
   if (db.prepare("SELECT id FROM seasons WHERE label = ?").get(label)) {
     return { ok: false, error: "Cette saison existe déjà." };
   }
@@ -34,8 +36,8 @@ export function createSeason(input, actor) {
 
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare("INSERT INTO seasons (id, label, division, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
-      .run(seasonId, label, division, now, now);
+    db.prepare("INSERT INTO seasons (id, label, division, promoted_count, relegated_count, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(seasonId, label, division, promotedCount, relegatedCount, now, now);
     db.prepare("INSERT INTO season_teams (season_id, team_id) VALUES (?, 'team-roquette')")
       .run(seasonId);
     let copiedPlayers = 0;
@@ -64,10 +66,10 @@ export function createSeason(input, actor) {
     }
     const matchCount = slots.reduce((count, round) => count + round.matches.length, 0);
     recordAudit({ actor, action: "season.create", entityType: "season", entityId: seasonId,
-      after: { label, division, historicalOnly, previousSeason: historicalOnly ? null : previousSeason?.label ?? null,
+      after: { label, division, promotedCount, relegatedCount, historicalOnly, previousSeason: historicalOnly ? null : previousSeason?.label ?? null,
         copiedPlayers, roundCount: slots.length, matchesPerRound: historicalOnly ? 0 : 7 } });
     db.exec("COMMIT");
-    return { ok: true, season: { id: seasonId, label, division, createdAt: now, matchCount }, copiedPlayers, historicalOnly };
+    return { ok: true, season: { id: seasonId, label, division, promotedCount, relegatedCount, createdAt: now, matchCount }, copiedPlayers, historicalOnly };
   } catch (error) {
     db.exec("ROLLBACK");
     if (String(error?.message).includes("UNIQUE constraint failed: seasons.label")) return { ok: false, error: "Cette saison existe déjà." };
@@ -79,20 +81,22 @@ export function updateSeason(id, input, actor) {
   const validation = validateSeasonInput(input);
   if (!validation.ok) return validation;
   const db = getDatabase();
-  const before = db.prepare("SELECT id, label, division FROM seasons WHERE id = ?").get(id);
+  const before = db.prepare("SELECT id, label, division, promoted_count AS promotedCount, relegated_count AS relegatedCount FROM seasons WHERE id = ?").get(id);
   if (!before) return { ok: false, status: 404, error: "Saison introuvable." };
   const { label, division } = validation.value;
+  const promotedCount = Object.hasOwn(input ?? {}, "promotedCount") ? validation.value.promotedCount : Number(before.promotedCount);
+  const relegatedCount = Object.hasOwn(input ?? {}, "relegatedCount") ? validation.value.relegatedCount : Number(before.relegatedCount);
   const duplicate = db.prepare("SELECT id FROM seasons WHERE label = ? AND id <> ?").get(label, id);
   if (duplicate) return { ok: false, error: "Cette saison existe déjà." };
   const updatedAt = new Date().toISOString();
   try {
-    db.prepare("UPDATE seasons SET label = ?, division = ?, updated_at = ? WHERE id = ?")
-      .run(label, division, updatedAt, id);
+    db.prepare("UPDATE seasons SET label = ?, division = ?, promoted_count = ?, relegated_count = ?, updated_at = ? WHERE id = ?")
+      .run(label, division, promotedCount, relegatedCount, updatedAt, id);
   } catch (error) {
     if (String(error?.message).includes("UNIQUE constraint failed: seasons.label")) return { ok: false, error: "Cette saison existe déjà." };
     throw error;
   }
-  const after = { id, label, division };
+  const after = { id, label, division, promotedCount, relegatedCount };
   recordAudit({ actor, action: "season.update", entityType: "season", entityId: id, before, after });
   return { ok: true, season: after };
 }

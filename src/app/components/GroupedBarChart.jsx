@@ -33,6 +33,7 @@ export default function GroupedBarChart({ title, categories, series, leftAxisLab
       {item.axis === "right" ? <span className="muted">(axe droit)</span> : null}
     </span>)}</div>
     <div className="chart-scroll">
+      <p className="muted mobile-scroll-hint">Faites défiler horizontalement pour lire toutes les données.</p>
       <svg role="img" aria-label={title} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         {leftTicks.map((tick, tickIndex) => {
           const tickFraction = tick / leftMaximum;
@@ -55,9 +56,8 @@ export default function GroupedBarChart({ title, categories, series, leftAxisLab
               const x = firstBar + seriesIndex * (barWidth + gap);
               const y = margin.top + plotHeight - barHeight;
               return <g key={item.key}>
-                <rect x={x} y={y} width={barWidth} height={barHeight} rx="2" fill={item.color}>
-                  <title>{category} · {item.label}: {value}</title>
-                </rect>
+                <rect x={x} y={y} width={barWidth} height={barHeight} rx="2" fill={item.color}
+                  title={`${category} · ${item.label}: ${value}`}/>
                 <text className="bar-value" x={x + barWidth / 2} y={Math.max(14, y - 5)} textAnchor="middle"
                   fill="#435248" fontSize={Math.min(10, Math.max(8, barWidth * 0.7))} fontWeight="700" aria-hidden="true">{formatTick(value)}</text>
               </g>;

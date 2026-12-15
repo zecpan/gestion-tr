@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import AdminNavigation from "../../../AdminNavigation.jsx";
+import AdminPageHeader from "../../../AdminPageHeader.jsx";
 import { getAdminSession } from "../../../../../lib/auth.js";
 import { getHistoricalPlayerProfile } from "../../../../../lib/players.js";
 
@@ -17,11 +18,10 @@ export default async function AdminHistoricalPlayerPage({ params }) {
   const player = getHistoricalPlayerProfile(id);
   if (!player) notFound();
 
-  return <><AdminNavigation/><main className="container">
-    <div className="inline admin-heading">
-      <div><span className="eyebrow">Administration · {admin.username}</span><h1>{player.firstName} {player.lastName}</h1></div>
+  return <><AdminNavigation/><main className="container admin-page">
+    <AdminPageHeader username={admin.username} title={`${player.firstName} ${player.lastName}.`} description="Bilan de carrière et effectifs saisonniers du joueur.">
       <span className="match-status">{statusLabel(player.status)}</span>
-    </div>
+    </AdminPageHeader>
 
     <section className="section">
       <h2>Bilan toutes saisons</h2>
@@ -39,6 +39,7 @@ export default async function AdminHistoricalPlayerPage({ params }) {
       <h2>Effectifs et statistiques par saison</h2>
       {player.seasons.length === 0 ? <div className="panel"><p>Aucune saison associée à ce joueur.</p></div> :
         <div className="panel table-wrap">
+          <p className="muted mobile-scroll-hint">Faites défiler horizontalement pour consulter toutes les saisons.</p>
           <table className="player-history-table">
             <thead><tr><th>Saison</th><th>Division</th><th>Maillot</th><th>Effectif actif</th><th>Matchs Team Roquette</th><th>Présences</th><th>Buts</th><th>Passes</th><th>MOM</th><th>Arbitre</th></tr></thead>
             <tbody>{player.seasons.map((season) => <tr key={season.seasonId}>

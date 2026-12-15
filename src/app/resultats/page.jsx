@@ -5,21 +5,14 @@ import { getPublicSeasonResults } from "../../lib/public-data.js";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function getParisDate() {
-  const parts = new Intl.DateTimeFormat("fr-FR", {
-    timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
-  return `${values.year}-${values.month}-${values.day}`;
-}
-
-function dateClass(match, today) {
-  if (!match.date) return "match-date date-neutral";
-  if (match.date === today) return "match-date date-today";
-  if (match.date > today) return "match-date date-future";
-  return match.scoreA === null || match.scoreB === null
-    ? "match-date date-past-no-score"
-    : "match-date date-past-score";
+function matchResultClass(match) {
+  if (match.status === "forfait") return "match-result-forfeit";
+  if (match.status === "à venir") return "match-result-upcoming";
+  if (match.status !== "terminé" || match.scoreA === null || match.scoreB === null) return "match-result-neutral";
+  const roquetteScore = match.teamAIsRoquette ? match.scoreA : match.scoreB;
+  const opponentScore = match.teamAIsRoquette ? match.scoreB : match.scoreA;
+  if (roquetteScore === opponentScore) return "match-result-draw";
+  return roquetteScore > opponentScore ? "match-result-win" : "match-result-loss";
 }
 
 function formatDate(value) {
@@ -35,7 +28,6 @@ export default async function ResultsPage({ searchParams }) {
   const season = seasons.find((item) => item.id === requestedSeasonId) ?? seasons[0] ?? null;
   const results = season ? getPublicSeasonResults(season.id) : { matches: [] };
   const teamRoquetteMatches = results.matches.filter((match) => match.teamAIsRoquette || match.teamBIsRoquette);
-  const today = getParisDate();
 
   return <><SiteHeader/><main className="container">
     <section className="hero">
@@ -60,10 +52,11 @@ export default async function ResultsPage({ searchParams }) {
             const isCancelled = match.status === "annulé";
             const statusLabel = match.status === "terminé" ? "Terminé" : match.status === "forfait" ? "Forfait" : isCancelled ? "Annulé" : "À venir";
             const hasScore = match.scoreA !== null && match.scoreB !== null && !isCancelled;
-            return <article className={`panel match-card${involvesRoquette ? " match-roquette" : ""}${isCancelled ? " match-cancelled" : ""}`} key={match.id}>
+            const resultClass = matchResultClass(match);
+            return <article className={`panel match-card${involvesRoquette ? " match-roquette" : ""}${isCancelled ? " match-cancelled" : ""} ${resultClass}`} key={match.id}>
               <div className="match-meta">
                 <span className="match-round">{match.round ? `Journée ${match.round}` : match.phase || "Coupe"}</span>
-                <span className={dateClass(match, today)}>{formatDate(match.date)}</span>
+                <span className="match-date">{formatDate(match.date)}</span>
                 <span className="match-status">{statusLabel}</span>
               </div>
               <div className="match-scoreline">

@@ -1,12 +1,20 @@
 import SiteHeader from "../components/SiteHeader.jsx";
 import GroupedBarChart from "../components/GroupedBarChart.jsx";
 import { getPublicPlayerCareerStatistics } from "../../lib/player-career-stats.js";
+import { getPublicTeamHistoryStatistics } from "../../lib/team-history-stats.js";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 function formatAverage(value) {
   return value.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+}
+
+function leaderList(leaders) {
+  if (leaders.length === 0) return <p className="muted">Pas encore de statistique.</p>;
+  return <ol className="career-leader-list">{leaders.map((leader, index) => <li key={`${leader.player}-${index}`}>
+    <div className="career-leader-row"><span>{leader.player}</span><strong className="career-leader-value">{leader.value}</strong></div>
+  </li>)}</ol>;
 }
 
 const PLAYER_CHARTS = [
@@ -24,6 +32,7 @@ function PlayerStatisticsGroup({ title, standings }) {
     </div>
     {standings.length === 0 ? <div className="panel"><p>Aucun joueur dans cette catégorie.</p></div> : <>
       <div className="panel table-wrap player-statistics-table-wrap">
+        <p className="muted mobile-scroll-hint">Faites défiler horizontalement pour consulter toutes les statistiques.</p>
         <table className="player-standings-table" aria-label={`Statistiques des ${title.toLocaleLowerCase("fr-FR")}`}>
           <thead><tr><th scope="col">#</th><th scope="col">Joueur</th><th scope="col">Matchs</th><th scope="col">Buts</th><th scope="col">Buts / matchs</th><th scope="col">Passes</th><th scope="col">Passes / matchs</th><th scope="col">MOM</th><th scope="col" title="Calculé à partir des présences depuis la saison 2018–2019">Taux victoires</th><th scope="col">Taux présence</th></tr></thead>
           <tbody>{standings.map((player, index) => <tr key={`${player.player}-${index}`}>
@@ -52,6 +61,7 @@ function PlayerStatisticsGroup({ title, standings }) {
 
 export default function PlayerCareerStatisticsPage() {
   const data = getPublicPlayerCareerStatistics();
+  const teamHistoryData = getPublicTeamHistoryStatistics();
 
   return <><SiteHeader/><main className="container">
     <section className="hero">
@@ -64,6 +74,45 @@ export default function PlayerCareerStatisticsPage() {
         <article className="card"><span className="muted">Joueurs retraités</span><strong className="player-statistics-value">{data.retiredStandings.length}</strong></article>
         <article className="card"><span className="muted">Matchs (taux présence)</span><strong className="player-statistics-value">{data.totalMatches}</strong></article>
       </div>
+    </section>
+    <section className="grid player-statistics-leaders section">
+      <article className="card"><h2>Top 3 buteurs</h2>{leaderList(teamHistoryData.topScorers)}</article>
+      <article className="card"><h2>Top 3 passeurs</h2>{leaderList(teamHistoryData.topAssisters)}</article>
+      <article className="card"><h2>Plus de 100 présences</h2>{leaderList(teamHistoryData.playersOver100)}</article>
+    </section>
+    {data.goalkeeperStatistics && <section className="section">
+      <h2>Gardien de but — Maxime L.</h2>
+      <div className="player-statistics-overview">
+        <article className="card"><span className="muted">Présences au poste de gardien</span><strong className="player-statistics-value">{data.goalkeeperStatistics.appearances}</strong></article>
+        <article className="card"><span className="muted">Clean sheets</span><strong className="player-statistics-value">{data.goalkeeperStatistics.cleanSheets}</strong></article>
+        <article className="card"><span className="muted">Buts encaissés</span><strong className="player-statistics-value">{data.goalkeeperStatistics.goalsAgainst}</strong></article>
+        <article className="card"><span className="muted">Moyenne encaissée / match détaillé</span><strong className="player-statistics-value">{formatAverage(data.goalkeeperStatistics.goalsAgainstPerMatch)}</strong></article>
+        <article className="card"><span className="muted">Buts marqués</span><strong className="player-statistics-value">{data.goalkeeperStatistics.goals}</strong></article>
+        <article className="card"><span className="muted">Passes décisives</span><strong className="player-statistics-value">{data.goalkeeperStatistics.assists}</strong></article>
+      </div>
+      <p className="player-statistics-note muted">Chaque présence enregistrée pour Maxime est comptée au poste de gardien. Les clean sheets, buts encaissés et leur moyenne sont calculés sur {data.goalkeeperStatistics.matchCount} matchs joués avec score détaillé ; les forfaits administratifs et saisons agrégées sans matchs détaillés ne permettent pas de compléter ces indicateurs.</p>
+    </section>}
+    <section className="section player-statistics-rookie">
+      <h2>Classement des 10 meilleurs rookies</h2>
+      {data.rookieRanking.length > 0 ? <div className="panel table-wrap player-statistics-table-wrap">
+        <p className="muted mobile-scroll-hint">Faites défiler horizontalement pour consulter tous les résultats.</p>
+        <table className="rookie-ranking-table" aria-label="Classement des 10 meilleurs rookies">
+          <thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">Saison d’arrivée</th><th scope="col">Progression</th><th scope="col">Buts sur les dix premiers matchs</th><th scope="col" title="Nombre de matchs nécessaires pour atteindre le total de buts affiché">Total atteint après</th></tr></thead>
+          <tbody>{data.rookieRanking.map((rookie) => {
+            const arrivedThisSeason = rookie.arrivalSeason === data.currentSeasonLabel;
+            return <tr key={rookie.rank} className={arrivedThisSeason ? "rookie-current-season" : ""}>
+              <td>{rookie.rank}</td><th scope="row">{rookie.player}</th>
+              <td>{rookie.arrivalSeason}{arrivedThisSeason && <span className="rookie-current-season-badge">Cette saison</span>}</td>
+              <td aria-label={`${rookie.appearances} matchs sur 10`}>
+                {rookie.appearances}/10
+              </td>
+              <td>{rookie.goals}</td>
+              <td>{rookie.matchesToReachGoals === null ? "—" : `${rookie.matchesToReachGoals} ${rookie.matchesToReachGoals === 1 ? "match" : "matchs"}`}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div> : <p className="muted">Aucun rookie admissible à afficher pour le moment.</p>}
+      <p className="player-statistics-note muted">Les rookies actifs avant leur dixième match sont affichés avec leur progression ; les joueurs retraités incomplets sont exclus. La saison d’arrivée est celle de la première participation enregistrée. Les joueurs dont l’historique antérieur est disponible uniquement sous forme de totaux agrégés ne sont pas classés, car l’ordre des premiers matchs est inconnu.</p>
     </section>
     <PlayerStatisticsGroup title="Joueurs actifs" standings={data.activeStandings}/>
     <PlayerStatisticsGroup title="Joueurs retraités" standings={data.retiredStandings}/>

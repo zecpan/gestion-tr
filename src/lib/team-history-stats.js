@@ -1,5 +1,5 @@
 import "server-only";
-import { calculateTeamRoquetteSeasonStatistics, calculateTopCareerPlayers, toPlayerDisplayName } from "./business.js";
+import { calculateTeamHistoryInsights, calculateTeamRoquetteSeasonStatistics, calculateTopCareerPlayers, toPlayerDisplayName } from "./business.js";
 import { getPublicTeamStandings } from "./standings.js";
 import { getDatabase } from "./db.js";
 
@@ -7,14 +7,23 @@ export function getPublicTeamHistoryStatistics() {
   const db = getDatabase();
   const seasons = db.prepare("SELECT id, label, division FROM seasons ORDER BY label").all();
   const matches = db.prepare(
-    `SELECT m.season_id AS seasonId, m.match_type AS matchType, m.status,
-       m.team_a_id AS teamAId, m.team_b_id AS teamBId, m.roquette_side AS roquetteSide,
+    `SELECT m.id AS matchId, m.season_id AS seasonId, s.label AS seasonLabel,
+       m.match_date AS matchDate, m.match_type AS matchType, m.cup_phase AS cupPhase, m.status,
+       m.team_a_id AS teamAId, m.team_b_id AS teamBId,
+       CASE WHEN m.match_type = 'cup' THEN m.opponent_name
+         WHEN m.team_a_id = 'team-roquette' THEN teamB.name
+         WHEN m.team_b_id = 'team-roquette' THEN teamA.name
+         ELSE m.opponent_name END AS opponentName,
+       m.roquette_side AS roquetteSide,
        m.score_a AS scoreA, m.score_b AS scoreB,
        m.original_score_a AS originalScoreA, m.original_score_b AS originalScoreB,
        m.forfeiting_team_id AS forfeitingTeamId, sf.team_id AS generalForfeiterId,
        COALESCE(goalTotals.cscGoals, 0) AS cscGoals,
        COALESCE(goalTotals.otherPlayerGoals, 0) AS otherPlayerGoals
      FROM matches m
+     JOIN seasons s ON s.id = m.season_id
+     LEFT JOIN teams teamA ON teamA.id = m.team_a_id
+     LEFT JOIN teams teamB ON teamB.id = m.team_b_id
      LEFT JOIN season_team_forfeits sf
        ON sf.season_id = m.season_id AND sf.team_id = m.forfeiting_team_id
      LEFT JOIN (
@@ -65,6 +74,19 @@ export function getPublicTeamHistoryStatistics() {
   }), { matchCount: 0, goalsFor: 0, goalsAgainst: 0, points: 0, wins: 0, draws: 0, losses: 0, forfeits: 0 });
   totals.points = seasonStatistics.length ? totals.points / seasonStatistics.length : 0;
 
+  const aggregateOnlyStatistics = seasonStatistics
+    .filter((season) => historicalTotals.has(season.id) && !(matchesBySeason.get(season.id)?.length));
+  const aggregateOnlySeasons = aggregateOnlyStatistics.map((season) => season.label);
+  const aggregateOnlyTotals = aggregateOnlyStatistics.reduce((result, season) => ({
+    matchCount: result.matchCount + season.matchCount,
+    goalsFor: result.goalsFor + season.goalsFor,
+    goalsAgainst: result.goalsAgainst + season.goalsAgainst,
+    wins: result.wins + season.wins,
+    draws: result.draws + season.draws,
+    losses: result.losses + season.losses,
+    forfeits: result.forfeits + season.forfeits,
+    points: result.points + season.points,
+  }), { matchCount: 0, goalsFor: 0, goalsAgainst: 0, wins: 0, draws: 0, losses: 0, forfeits: 0, points: 0 });
   const playerTotals = db.prepare(
     `SELECT p.first_name AS firstName, p.last_name AS lastName,
        SUM(sources.goals) AS goals, SUM(sources.assists) AS assists,
@@ -101,6 +123,9 @@ export function getPublicTeamHistoryStatistics() {
   return {
     seasons: seasonStatistics,
     totals,
+    insights: calculateTeamHistoryInsights(matches),
+    aggregateOnlySeasons,
+    aggregateOnlyTotals,
     topScorers: calculateTopCareerPlayers(playerTotals, "goals"),
     topAssisters: calculateTopCareerPlayers(playerTotals, "assists"),
     playersOver100,

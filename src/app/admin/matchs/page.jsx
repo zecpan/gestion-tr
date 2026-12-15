@@ -1,8 +1,9 @@
 import { redirect } from "next/navigation";
 import AdminNavigation from "../AdminNavigation.jsx";
 import MatchManagement from "../MatchManagement.jsx";
+import AdminPageHeader from "../AdminPageHeader.jsx";
 import { getAdminSession } from "../../../lib/auth.js";
-import { listRegularRoundMatches, listSeasonRoundSummaries, listTeams } from "../../../lib/matches.js";
+import { getSeasonMatchSummary, listRegularRoundMatches, listSeasonRoundSummaries, listTeams } from "../../../lib/matches.js";
 import { listSeasonRounds, listSeasons } from "../../../lib/seasons.js";
 
 export const dynamic = "force-dynamic";
@@ -30,19 +31,28 @@ export default async function AdminMatchesPage({ searchParams }) {
   const roundNumber = rounds.includes(requestedRound) ? requestedRound : rounds[0] ?? 1;
   const matches = season && rounds.includes(roundNumber) ? listRegularRoundMatches(season.id, roundNumber) : [];
   const teams = season ? listTeams(season.id) : [];
+  const matchSummary = season ? getSeasonMatchSummary(season.id) : null;
+  const averageGoalsPerMatch = matchSummary && matchSummary.playedMatchCount > 0
+    ? matchSummary.totalGoals / matchSummary.playedMatchCount
+    : 0;
 
-  return <><AdminNavigation/><main className="container">
-    <div className="inline admin-heading">
-      <div><span className="eyebrow">Administration · {admin.username}</span><h1>Gestion des matchs</h1></div>
-    </div>
+  return <><AdminNavigation/><main className="container admin-page">
+    <AdminPageHeader username={admin.username} title="Gestion des matchs" description="Saisissez les rencontres de saison régulière et suivez l’avancement des journées."/>
     {seasons.length === 0
       ? <section className="panel section"><p>Créez d’abord une saison et son calendrier.</p><a className="button" href="/admin">Créer une saison</a></section>
       : <>
-        <section className="panel match-season-panel">
+        <section className="panel match-season-panel admin-season-panel">
           <div className="match-season-current">
             <span className="eyebrow">Saison sélectionnée</span>
             <strong>{season.label}</strong>
             <span className="muted">{season.division}</span>
+          </div>
+          <div className="match-season-stats" aria-label={`Statistiques de la saison ${season.label}`}>
+            <div className="match-season-stat"><span>Équipes</span><strong>{teams.length}</strong></div>
+            <div className="match-season-stat"><span>Matchs terminés</span><strong>{matchSummary.playedMatchCount}</strong></div>
+            <div className="match-season-stat"><span>Matchs à venir</span><strong>{matchSummary.upcomingMatchCount}</strong></div>
+            <div className="match-season-stat"><span>Buts marqués</span><strong>{matchSummary.totalGoals}</strong></div>
+            <div className="match-season-stat"><span>Buts / match</span><strong>{averageGoalsPerMatch.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong></div>
           </div>
           <form method="get" className="inline match-season-selector">
             <label>Changer de saison<select name="saison" defaultValue={season.id}>

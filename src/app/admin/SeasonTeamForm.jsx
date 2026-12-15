@@ -28,12 +28,17 @@ export default function SeasonTeamForm({ season, teams }) {
     finally { setBusy(false); }
   }
 
-  return <div className="season-team-management">
-    <form className="inline" onSubmit={submit}>
+  return <section className="season-card-panel season-teams-panel">
+    <div className="season-card-subheading"><div><span className="eyebrow">Effectif</span><h4>Équipes associées</h4></div></div>
+    <div className="season-team-list" aria-label="Équipes de la saison">
+      {teams.length === 0
+        ? <span className="season-team-chip">Team Roquette</span>
+        : teams.map((team) => <span className="season-team-chip" key={team.id}>{team.name}</span>)}
+    </div>
+    <form className="season-team-add-form" onSubmit={submit}>
       <label>Ajouter une équipe<input name="name" placeholder="Nom de l’équipe" required maxLength={100}/></label>
       <button className="button secondary" disabled={busy}>{busy ? "Ajout…" : "Ajouter"}</button>
       {message && <span className={error ? "notice error" : "muted"} role="status">{message}</span>}
     </form>
-    <p className="muted">Équipes de la saison : {teams.map((team) => team.name).join(", ") || "Team Roquette"}.</p>
-  </div>;
+  </section>;
 }

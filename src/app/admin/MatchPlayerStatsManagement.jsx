@@ -23,7 +23,7 @@ function PlayerStatRow({ player, onChange, goalsLocked }) {
   const editable = player.isFake || (player.isActive && player.status === "actif");
   const update = (field, value) => onChange(player.playerId, { ...player, [field]: value });
   return <tr className={player.isPriority && !player.isFake ? "priority-player" : ""}>
-    <th scope="row">{player.isFake ? "CSC" : `${player.firstName} ${player.lastName}`}
+    <th scope="row">{player.isFake ? "CSC" : `${player.firstName} ${player.lastName}.`}
       {player.isPriority && !player.isFake && <span className="priority-badge">Prioritaire arbitre</span>}
       {!editable && !player.isFake && <span className="muted">Inactif — historique</span>}
     </th>
@@ -38,6 +38,21 @@ function PlayerStatRow({ player, onChange, goalsLocked }) {
   </tr>;
 }
 
+function PlayerStatList({ title, players, onChange, goalsLocked, count }) {
+  return <section className="panel table-wrap match-player-group">
+    <div className="inline match-section-heading">
+      <h2>{title}</h2>
+      {count !== undefined && <span className="player-count">{count} {count === 1 ? "joueur" : "joueurs"}</span>}
+    </div>
+    {players.length === 0 ? <p className="muted">Aucun joueur dans cette liste.</p> : <>
+      <p className="muted mobile-scroll-hint">Faites défiler horizontalement pour accéder à toutes les statistiques.</p>
+      <table className="match-player-table" aria-label={title}>
+        <thead><tr><th>Joueur</th><th>Présent</th><th>Buts</th><th>Passes</th><th>Paiement arbitre</th><th>MOM</th></tr></thead>
+        <tbody>{players.map((player) => <PlayerStatRow key={player.playerId} player={player} goalsLocked={goalsLocked} onChange={onChange}/>)}</tbody>
+      </table></>}
+  </section>;
+}
+
 export default function MatchPlayerStatsManagement({ initialData }) {
   const router = useRouter();
   const [players, setPlayers] = useState(() => orderPlayers(initialData.players));
@@ -46,6 +61,8 @@ export default function MatchPlayerStatsManagement({ initialData }) {
   const [busy, setBusy] = useState(false);
   const { match } = initialData;
   const cancelled = match.status === "annulé";
+  const presentPlayers = players.filter((player) => player.presence || player.isFake);
+  const otherPlayers = players.filter((player) => !player.presence && !player.isFake);
 
   function updatePlayer(playerId, updated) {
     setPlayers((current) => orderPlayers(current.map((player) => player.playerId === playerId ? updated : player)));
@@ -77,11 +94,8 @@ export default function MatchPlayerStatsManagement({ initialData }) {
     </section>
     {players.length === 0 ? <section className="panel"><p>Aucun joueur n’est disponible dans l’effectif de cette saison.</p></section> :
       <form onSubmit={save}>
-        <section className="panel table-wrap">
-          <table className="match-player-table"><thead><tr><th>Joueur</th><th>Présent</th><th>Buts</th><th>Passes</th><th>Paiement arbitre</th><th>MOM</th></tr></thead>
-            <tbody>{players.map((player) => <PlayerStatRow key={player.playerId} player={player} goalsLocked={match.generalForfeitGoalsLocked} onChange={updatePlayer}/>)}</tbody>
-          </table>
-        </section>
+        <PlayerStatList title="Joueurs présents et CSC" players={presentPlayers} count={players.filter((player) => player.presence && !player.isFake).length} goalsLocked={match.generalForfeitGoalsLocked} onChange={updatePlayer}/>
+        <PlayerStatList title="Joueurs non présents" players={otherPlayers} goalsLocked={match.generalForfeitGoalsLocked} onChange={updatePlayer}/>
         <div className="inline section"><button className="button" disabled={busy || cancelled}>{busy ? "Enregistrement…" : "Enregistrer les statistiques"}</button>
           {message && <span className={error ? "notice error" : "muted"} role="status">{message}</span>}
         </div>

@@ -1,4 +1,5 @@
 import SiteHeader from "../components/SiteHeader.jsx";
+import PlayerGoalsByMatchdayChart from "../components/PlayerGoalsByMatchdayChart.jsx";
 import { listSeasons } from "../../lib/seasons.js";
 import { getPublicSeasonPlayerStandings } from "../../lib/player-standings.js";
 
@@ -20,7 +21,6 @@ export default async function PlayerStandingsPage({ searchParams }) {
     <section className="hero">
       <span className="eyebrow">Team Roquette</span>
       <h1>Classement des joueurs</h1>
-      <p>Les joueurs sont affichés avec leur prénom complet et l’initiale de leur nom ; CSC n’est pas classé.</p>
     </section>
     {!season ? <section className="panel"><p>Aucune saison n’est encore publiée.</p></section> : <>
       <section className="panel section">
@@ -34,7 +34,8 @@ export default async function PlayerStandingsPage({ searchParams }) {
         {data.aggregateOnly && <p className="muted">Totaux agrégés de saison : aucun match ni adversaire individuel n’est enregistré. Le taux de victoire par joueur n’est pas disponible.</p>}
       </section>
       {data.standings.length === 0 ? <section className="panel"><p>Aucun joueur n’est encore associé à cette saison.</p></section> :
-        <section className="panel table-wrap section">
+        <section className="panel table-wrap section player-ranking-table-wrap">
+          <p className="muted mobile-scroll-hint">Faites défiler horizontalement pour consulter toutes les statistiques.</p>
           <table className="player-standings-table">
             <thead><tr><th>#</th><th>Joueur</th><th>Présences</th><th>Buts</th><th>Buts / présence</th><th>Passes</th><th>Passes / présence</th><th>MOM</th><th>Victoires / présence</th><th>Taux de présence</th></tr></thead>
             <tbody>{data.standings.map((row, index) => <tr key={`${row.player}-${index}`}>
@@ -43,6 +44,8 @@ export default async function PlayerStandingsPage({ searchParams }) {
             </tr>)}</tbody>
           </table>
         </section>}
+      {data.standings.length > 0 && <PlayerGoalsByMatchdayChart matchdays={data.matchdays} series={data.goalProgression}/>}
+
     </>}
   </main></>;
 }

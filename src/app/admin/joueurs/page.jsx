@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import AdminNavigation from "../AdminNavigation.jsx";
 import PlayerManagement from "../PlayerManagement.jsx";
+import AdminPageHeader from "../AdminPageHeader.jsx";
 import { getAdminSession } from "../../../lib/auth.js";
 import { listSeasonPlayers, listAvailablePlayers } from "../../../lib/players.js";
 import { listSeasons } from "../../../lib/seasons.js";
@@ -19,14 +20,12 @@ export default async function AdminPlayersPage({ searchParams }) {
   const availablePlayers = season ? listAvailablePlayers(season.id) : [];
   const isCurrentSeason = season?.id === seasons[0]?.id;
 
-  return <><AdminNavigation/><main className="container">
-    <div className="inline admin-heading">
-      <div><span className="eyebrow">Administration · {admin.username}</span><h1>Gestion des joueurs</h1></div>
-    </div>
+  return <><AdminNavigation/><main className="container admin-page admin-players-page">
+    <AdminPageHeader username={admin.username} title="Gestion des joueurs" description="Créez les fiches, gérez les effectifs et suivez les performances saison par saison."/>
     {seasons.length === 0
       ? <section className="panel section"><p>Créez d’abord une saison avant de gérer son effectif.</p><a className="button" href="/admin">Créer une saison</a></section>
       : <>
-        <section className="panel player-season-panel">
+        <section className="panel player-season-panel admin-season-panel">
           <div className="player-season-current">
             <span className="eyebrow">Saison sélectionnée</span>
             <strong>{season.label}</strong>

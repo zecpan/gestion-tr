@@ -2,6 +2,7 @@ import "server-only";
 import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { migratePlayerSurnamesToInitials } from "./player-name.js";
 
 const databasePath = resolve(/* turbopackIgnore: true */ process.env.DATABASE_PATH || "./data/team-roquette.sqlite");
 
@@ -20,6 +21,8 @@ function initialize(database) {
       id TEXT PRIMARY KEY,
       label TEXT NOT NULL UNIQUE,
       division TEXT NOT NULL,
+      promoted_count INTEGER NOT NULL DEFAULT 5 CHECK (promoted_count BETWEEN 0 AND 26),
+      relegated_count INTEGER NOT NULL DEFAULT 5 CHECK (relegated_count BETWEEN 0 AND 26),
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
@@ -140,6 +143,13 @@ function initialize(database) {
     INSERT OR IGNORE INTO players (id, first_name, last_name, status, is_fake, created_at, updated_at)
       VALUES ('player-csc', 'CSC', '', 'actif', 1, datetime('now'), datetime('now'));
   `);
+  const seasonColumns = database.prepare("PRAGMA table_info(seasons)").all();
+  if (!seasonColumns.some((column) => column.name === "promoted_count")) {
+    database.exec("ALTER TABLE seasons ADD COLUMN promoted_count INTEGER NOT NULL DEFAULT 5 CHECK (promoted_count BETWEEN 0 AND 26)");
+  }
+  if (!seasonColumns.some((column) => column.name === "relegated_count")) {
+    database.exec("ALTER TABLE seasons ADD COLUMN relegated_count INTEGER NOT NULL DEFAULT 5 CHECK (relegated_count BETWEEN 0 AND 26)");
+  }
   const playerColumns = database.prepare("PRAGMA table_info(players)").all();
   if (playerColumns.some((column) => column.name === "license_number")) {
     database.exec("DROP INDEX IF EXISTS idx_players_license_normalized");
@@ -169,6 +179,7 @@ function initialize(database) {
       database.exec("PRAGMA foreign_keys = ON");
     }
   }
+  migratePlayerSurnamesToInitials(database);
   const seasonPlayerColumns = database.prepare("PRAGMA table_info(season_players)").all();
   if (!seasonPlayerColumns.some((column) => column.name === "is_active")) {
     database.exec("ALTER TABLE season_players ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))");
@@ -196,6 +207,19 @@ function initialize(database) {
   `);
 }
 
+function ensureSeasonTeamPenaltiesTable(database) {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS season_team_penalties (
+      season_id TEXT NOT NULL REFERENCES seasons(id) ON DELETE RESTRICT,
+      team_id TEXT NOT NULL REFERENCES teams(id) ON DELETE RESTRICT,
+      penalty_points INTEGER NOT NULL CHECK (penalty_points >= 0),
+      updated_at TEXT NOT NULL,
+      updated_by TEXT NOT NULL,
+      PRIMARY KEY (season_id, team_id)
+    );
+  `);
+}
+
 export function getDatabase() {
   if (!globalThis.__teamRoquetteDatabase) {
     mkdirSync(dirname(databasePath), { recursive: true });
@@ -203,5 +227,6 @@ export function getDatabase() {
     initialize(database);
     globalThis.__teamRoquetteDatabase = database;
   }
+  ensureSeasonTeamPenaltiesTable(globalThis.__teamRoquetteDatabase);
   return globalThis.__teamRoquetteDatabase;
 }

@@ -63,6 +63,22 @@ export function listTeams(seasonId) {
   ).all(seasonId).map((team) => ({ ...team, isRoquette: team.isRoquette === 1 }));
 }
 
+export function getSeasonMatchSummary(seasonId) {
+  if (!validId(seasonId)) return { playedMatchCount: 0, upcomingMatchCount: 0, totalGoals: 0 };
+  const summary = getDatabase().prepare(
+    `SELECT COUNT(CASE WHEN status = 'terminé' THEN 1 END) AS playedMatchCount,
+       COUNT(CASE WHEN status = 'à venir' THEN 1 END) AS upcomingMatchCount,
+       COALESCE(SUM(CASE WHEN status = 'terminé'
+         THEN COALESCE(score_a, 0) + COALESCE(score_b, 0) ELSE 0 END), 0) AS totalGoals
+     FROM matches WHERE season_id = ?`
+  ).get(seasonId);
+  return {
+    playedMatchCount: Number(summary.playedMatchCount),
+    upcomingMatchCount: Number(summary.upcomingMatchCount),
+    totalGoals: Number(summary.totalGoals),
+  };
+}
+
 export function listSeasonRoundSummaries(seasonId) {
   if (!validId(seasonId)) return [];
   return getDatabase().prepare(
